@@ -105,7 +105,7 @@ export async function getState(u: Actor) {
         worker: true,
         costs: { where: { reversed: false } },
         hours: { include: { worker: { select: { id: true, name: true } } } },
-        sales: { include: { lines: true } },
+        sales: { include: { lines: { orderBy: [{ position: "asc" }, { id: "asc" }] } } },
         services: { orderBy: { date: "desc" } },
         quotes: { orderBy: { createdAt: "desc" } },
         stockMovements: {

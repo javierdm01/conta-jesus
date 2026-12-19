@@ -429,10 +429,10 @@ export async function operate(u: Actor, action: string, input: unknown) {
       );
     return serial(async (tx) => {
       const saleLines = [];
-      for (const l of d.lines ?? []) {
+      for (const [position, l] of (d.lines ?? []).entries()) {
         // Línea manual (mano de obra, desplazamiento…): no toca el almacén.
         if (!l.lotId) {
-          saleLines.push({ ...l, net: lineNet(l.quantity, l.price, l.discount) });
+          saleLines.push({ ...l, position, net: lineNet(l.quantity, l.price, l.discount) });
           continue;
         }
         const lot = await tx.stockLot.findFirst({
@@ -453,6 +453,7 @@ export async function operate(u: Actor, action: string, input: unknown) {
         });
         saleLines.push({
           ...l,
+          position,
           unit: lot.unit,
           net: lineNet(l.quantity, l.price, l.discount),
         });

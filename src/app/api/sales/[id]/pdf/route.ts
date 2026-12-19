@@ -14,7 +14,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const { id } = await params;
     const sale = await db.sale.findFirst({
       where: { id, companyId: u.companyId },
-      include: { lines: true, job: { include: { customer: true } } },
+      include: { lines: { orderBy: [{ position: "asc" }, { id: "asc" }] }, job: { include: { customer: true } } },
     });
     if (!sale) throw new AppError("Factura no encontrada.", 404);
     const company = await db.company.findUniqueOrThrow({ where: { id: u.companyId } });

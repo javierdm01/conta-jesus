@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Clock, FileStack, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Clock, FileStack, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cents, dec, lineNet } from "@/lib/money";
 import type { Customer, Job, Sale, State } from "@/lib/workspace-types";
@@ -111,6 +111,14 @@ export default function InvoicePage({
     withholding = cents(dec(base).mul(ret || 0).div(100)),
     total = cents(dec(base).plus(tax).minus(withholding));
   const set = (k: string, patch: Partial<InvLine>) => setLines((ls) => ls.map((l) => (l.key === k ? { ...l, ...patch } : l)));
+  const moveLine = (key: string, direction: -1 | 1) => setLines((current) => {
+    const index = current.findIndex((line) => line.key === key);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= current.length) return current;
+    const next = [...current];
+    [next[index], next[target]] = [next[target], next[index]];
+    return next;
+  });
 
   const pickCustomer = (id: string) => {
     setCustomerId(id);
@@ -306,7 +314,7 @@ export default function InvoicePage({
               </tr>
             </thead>
             <tbody>
-              {lines.map((l) => (
+              {lines.map((l, index) => (
                 <tr key={l.key}>
                   <td><input aria-label="Descripción" placeholder="Descripción" value={l.description} onChange={(e) => set(l.key, { description: e.target.value })} /></td>
                   <td className="num"><input aria-label="Unidades" type="number" min="0" step="any" value={l.quantity} onChange={(e) => set(l.key, { quantity: e.target.value })} /></td>
@@ -318,7 +326,11 @@ export default function InvoicePage({
                     </select>
                   </td>
                   <td className="num"><strong>{eur(net(l))}</strong></td>
-                  <td><button type="button" aria-label="Borrar línea" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><Trash2 size={16} /></button></td>
+                  <td><div className="inv-order-actions">
+                    <button type="button" aria-label={`Subir línea ${index + 1}`} title="Subir línea" disabled={index === 0} onClick={() => moveLine(l.key, -1)}><ArrowUp size={16} /></button>
+                    <button type="button" aria-label={`Bajar línea ${index + 1}`} title="Bajar línea" disabled={index === lines.length - 1} onClick={() => moveLine(l.key, 1)}><ArrowDown size={16} /></button>
+                    <button type="button" aria-label="Borrar línea" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}><Trash2 size={16} /></button>
+                  </div></td>
                 </tr>
               ))}
               {!lines.length && (

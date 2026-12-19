@@ -505,6 +505,7 @@ model SaleAttachment {
 model SaleLine {
   id          String @id @default(cuid())
   saleId      String
+  position    Int @default(0)
   sale        Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
   lotId       String?
   lot         StockLot? @relation(fields: [lotId], references: [id], onDelete: SetNull)
