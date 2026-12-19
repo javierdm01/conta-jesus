@@ -571,7 +571,7 @@ input[type=range]{padding:0;border:0;box-shadow:none;margin:8px 0}
 .invoice-hours-summary { margin: 20px 0 24px; padding: 18px 20px; border: 1px solid #e2eae7; border-radius: 12px; background: #f9fbfa; }
 .invoice-hours-summary h2 { margin: 0 0 8px; font-size: 15px; }
 .invoice-hours-summary .small-note { margin: 0 0 12px; }
-.invoice-hours-summary textarea { margin: 0 0 10px; min-height: 120px; line-height: 1.65; }
+.invoice-hours-summary textarea { margin: 0 0 10px; min-height: 0; line-height: 1.5; }
 .invoice-hours-summary-text { margin: 12px 0 0; white-space: pre-wrap; line-height: 1.8; }
 @media (max-width: 600px) { .invoice-hours-summary { padding: 16px; } }
 
@@ -583,7 +583,7 @@ input[type=range]{padding:0;border:0;box-shadow:none;margin:8px 0}
 /* Separación y proporciones del resumen en el editor de facturas. */
 .inv-card .inv-table-wrap { min-height: 0; }
 .inv-card .invoice-summary-columns { padding: 0 26px; margin: 4px 0 24px; }
-.inv-card .invoice-hours-summary textarea { width: 100%; height: auto; min-height: 120px; max-height: 420px; }
+.inv-card .invoice-hours-summary textarea { width: 100%; height: auto; min-height: 0; max-height: 300px; padding: 9px 12px; }
 .inv-card .inv-bottom > div:empty { display: none; }
 .inv-card .inv-bottom > .inv-totals { grid-column: -2 / -1; }
 .inv-hide-hourly { display: flex; align-items: center; gap: 8px; margin: 12px 26px; }

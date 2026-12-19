@@ -393,12 +393,12 @@ export default function InvoicePage({
           {!isQuote && <section className="invoice-hours-summary">
             <h2>Resumen de horas del trabajo</h2>
             <p className="small-note">Detalle de todos los partes registrados en el trabajo. Revisa el resumen si la factura es parcial.</p>
-            <textarea aria-label="Resumen de horas del trabajo" rows={Math.min(14, Math.max(4, summary.split("\n").length))} value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={20000} />
+            <textarea aria-label="Resumen de horas del trabajo" rows={Math.min(10, Math.max(2, summary.split("\n").length))} value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={20000} />
             {current && <button type="button" className="text-button" onClick={() => setSummary(hoursSummary(current))}>Actualizar desde el trabajo</button>}
           </section>}
           <section className="invoice-hours-summary">
             <h2>Anotaciones</h2>
-            <textarea aria-label="Anotaciones" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea aria-label="Anotaciones" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </section>
         </div>
 
