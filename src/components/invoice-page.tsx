@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cents, dec, lineNet } from "@/lib/money";
 import type { Customer, Job, Sale, State } from "@/lib/workspace-types";
 import { hoursSummary, laborLast } from "@/lib/invoice-hours";
+import { rebuildInvoiceLines, rebuildLaborLine } from "@/lib/invoice-rebuild";
 import { newLine, type Line } from "./lines-editor";
 import { CatalogPicker } from "./quote-builder";
 import { PersonPicker } from "./person-picker";
@@ -52,6 +53,7 @@ export default function InvoicePage({
   jobId,
   quoteId,
   saleId,
+  rebuild = false,
   sales,
   defaultRate,
   defaultTax: taxProp,
@@ -67,6 +69,7 @@ export default function InvoicePage({
   quoteId?: string;
   /** Si viene, se edita esa factura en vez de crear una. */
   saleId?: string;
+  rebuild?: boolean;
   sales: Sale[];
   defaultRate?: string;
   defaultTax?: string;
@@ -91,17 +94,19 @@ export default function InvoicePage({
     [date, setDate] = useState(editing?.date.slice(0, 10) ?? today()),
     [dueAt, setDueAt] = useState(editing?.dueAt?.slice(0, 10) ?? ""),
     [notes, setNotes] = useState(editing?.notes ?? ""),
-    [summary, setSummary] = useState(editing ? (editing.hoursSummary ?? "") : (!isQuote ? hoursSummary(startJob) : "")),
+    [summary, setSummary] = useState(editing && !rebuild ? (editing.hoursSummary ?? "") : (!isQuote ? hoursSummary(startJob) : "")),
     [ret, setRet] = useState(editing && Number(editing.net) > 0 ? String(Math.round((Number(editing.withholding) / Number(editing.net)) * 100 * 100) / 100) : "0"),
     [collected, setCollected] = useState(editing?.collected ?? "0"),
     [lines, setLinesRaw] = useState<InvLine[]>(() =>
-      laborLast((editing?.lines ?? []).map((l) => inv({ lotId: l.lotId ?? undefined, costId: l.costId ?? undefined, serviceId: l.serviceId ?? undefined, description: l.description, unit: l.unit, quantity: String(Number(l.quantity)), price: String(Number(l.price)), discount: String(Number(l.discount ?? 0)), tax: editTax }))),
+      laborLast(editing && !editing.lines?.length
+        ? [inv({ description: editing.description, quantity: "1", price: editing.net, tax: editTax })]
+        : (editing?.lines ?? []).map((l) => inv({ lotId: l.lotId ?? undefined, costId: l.costId ?? undefined, serviceId: l.serviceId ?? undefined, description: l.description, unit: l.unit, quantity: String(Number(l.quantity)), price: String(Number(l.price)), discount: String(Number(l.discount ?? 0)), tax: editTax }))),
     ),
     [catalogPicker, setCatalogPicker] = useState(false),
     [tplName, setTplName] = useState<string | null>(null),
     [info, setInfo] = useState(""),
     [busy, setBusy] = useState(false),
-    [loadingMat, setLoadingMat] = useState(false),
+    [loadingMat, setLoadingMat] = useState(rebuild),
     [error, setError] = useState(""),
     [key] = useState(() => crypto.randomUUID());
   const setLines: typeof setLinesRaw = (value) => setLinesRaw((previous) => {
@@ -135,7 +140,12 @@ export default function InvoicePage({
     setLoadingMat(true);
     setError("");
     try {
-      const { items } = await post(`/api/jobs/${jobToLoad}/materials`);
+      const { items } = await post(`/api/jobs/${jobToLoad}/materials${rebuild && editing ? `?excludeSaleId=${encodeURIComponent(editing.id)}` : ""}`);
+      if (rebuild) {
+        setLines((cur) => rebuildInvoiceLines(cur, items as Omit<Line, "key">[], (item) => inv(item)));
+        setInfo("Propuesta recalculada con el trabajo actual. Revisa las líneas y el resumen antes de guardar.");
+        return;
+      }
       if (!items.length) setInfo(editing ? "La factura ya incluye todo lo del trabajo." : "No hay material del trabajo pendiente de facturar.");
       else {
         setInfo(editing ? "Se han añadido a la factura las novedades del trabajo." : "");
@@ -157,7 +167,11 @@ export default function InvoicePage({
     }
   };
   const addHoursFor = (selected: Job | undefined, customer = customerId) => {
-    const l = hoursLine(selected, [customers.find((c) => c.id === customer)?.hourlyRate, defaultRate].find((r) => Number(r) > 0));
+    const l = hoursLine(selected, [customers.find((c) => c.id === customer)?.hourlyRate, defaultRate].find((r) => Number(r) > 0), rebuild ? editing?.id : undefined);
+    if (rebuild) {
+      setLines((cur) => rebuildLaborLine(cur, l));
+      return;
+    }
     if (!l) return;
     setLines((cur) => {
       const at = cur.findIndex((x) => x.description === HOURS_DESC);
@@ -173,6 +187,7 @@ export default function InvoicePage({
     if (!startJob || isQuote) return;
     // Rehaciendo una factura se traen solo las novedades del trabajo (material, servicios y horas aún sin facturar).
     if (editing) {
+      if (!rebuild) return;
       if (!synced.current) {
         synced.current = true; // en desarrollo React monta dos veces y lo pendiente se sumaría doble
         void loadMaterials();
@@ -254,7 +269,7 @@ export default function InvoicePage({
           <span className="inv-pill"><Clock size={14} /> {isQuote ? "Pendiente de aprobar" : "Pendiente de cobro"}</span>
           <span className="inv-pill">Total: <b>{eur(total)}</b></span>
           <Button variant="outline" onClick={onCancel} disabled={busy}>Cancelar</Button>
-          <Button loading={busy} disabled={!valid} onClick={submit}>
+          <Button loading={busy} disabled={!valid || loadingMat || (rebuild && !!error)} onClick={submit}>
             {!busy && <Save size={16} />} {busy ? "Guardando…" : isQuote ? "Guardar presupuesto" : "Guardar factura"}
           </Button>
         </div>
@@ -308,6 +323,7 @@ export default function InvoicePage({
               {quotesWithLines.map((q) => <option key={q.id} value={q.id}>{q.name}</option>)}
             </select>
           )}
+          {rebuild && <span className="small-note">Revisa las cantidades y los precios: las líneas manuales se conservan y no se identifican automáticamente como ya facturadas.</span>}
           {info && <span className="small-note">{info}</span>}
         </div>
 

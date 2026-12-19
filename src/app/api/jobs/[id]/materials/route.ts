@@ -4,12 +4,17 @@ import { apiError } from "@/lib/api-error";
 import { dec, cents, sum } from "@/lib/money";
 
 // Material gastado en el trabajo y todavía sin facturar, con precio de venta sugerido (coste + margen de la empresa).
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const u = await currentUser();
     admin(u);
     const { id } = await params;
     await accessibleJob(u, id);
+    const excludeSaleId = new URL(req.url).searchParams.get("excludeSaleId");
+    if (excludeSaleId) {
+      const sale = await db.sale.findFirst({ where: { id: excludeSaleId, jobId: id, companyId: u.companyId }, select: { id: true } });
+      if (!sale) return Response.json({ error: "Factura no encontrada para este trabajo." }, { status: 404 });
+    }
     const company = await db.company.findUniqueOrThrow({ where: { id: u.companyId }, select: { defaultMargin: true } });
     const markup = dec(1).plus(dec(company.defaultMargin.toString()).div(100));
     const [moves, billed, manual, services] = await Promise.all([
@@ -17,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         where: { companyId: u.companyId, jobId: id, kind: { in: ["USE", "RETURN"] } },
         include: { lot: { select: { id: true, alias: true, description: true, unit: true, reference: true, salePrice: true } } },
       }),
-      db.saleLine.findMany({ where: { sale: { jobId: id, companyId: u.companyId }, OR: [{ lotId: { not: null } }, { costId: { not: null } }, { serviceId: { not: null } }] } }),
+      db.saleLine.findMany({ where: { sale: { jobId: id, companyId: u.companyId, ...(excludeSaleId ? { id: { not: excludeSaleId } } : {}) }, OR: [{ lotId: { not: null } }, { costId: { not: null } }, { serviceId: { not: null } }] } }),
       // Material apuntado a mano (sin almacén): se factura entero una sola vez.
       db.cost.findMany({ where: { companyId: u.companyId, jobId: id, type: "Materiales", reversed: false, stockMovementId: null } }),
       db.jobService.findMany({ where: { companyId: u.companyId, jobId: id }, orderBy: { date: "asc" } }),

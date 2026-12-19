@@ -1555,7 +1555,7 @@ export function Dashboard({
         const invoice = [...j.sales].sort((a, b) => b.date.localeCompare(a.date))[0];
         const viewInvoice = () => router.push(`/facturas-venta/${invoice.id}`);
         // Rehacer la factura abre directamente su edición, con lo nuevo del trabajo ya añadido.
-        const redoInvoice = () => router.push(`/facturas-venta/${invoice.id}/editar`);
+        const redoInvoice = () => router.push(`/facturas-venta/${invoice.id}/rehacer`);
         // Terminado: solo facturar y reabrir; las horas y el material se añaden reabriendo. El técnico solo ve el aviso.
         if (finished)
           return (
@@ -2702,12 +2702,13 @@ export function Dashboard({
               onNewCustomer={() => createContact("customer")}
             />
           )}
-          {section === "facturas-venta" && isAdmin && pathname.split("/")[3] === "editar" ? (
+          {section === "facturas-venta" && isAdmin && ["editar", "rehacer"].includes(pathname.split("/")[3]) ? (
             <InvoicePage
               key={pathname}
               jobs={s.jobs}
               customers={s.customers}
               saleId={pathname.split("/")[2]}
+              rebuild={pathname.split("/")[3] === "rehacer"}
               sales={s.sales}
               defaultRate={s.company.defaultHourlyRate}
               defaultTax={s.company.defaultTax}
