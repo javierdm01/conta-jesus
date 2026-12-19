@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { apiError } from "@/lib/api-error";
 import { dec, cents } from "@/lib/money";
 import { renderDocumentPdf, pdfResponse, eur } from "@/lib/pdf-document";
+import { isHourlyLabor } from "@/lib/invoice-hours";
 
 export const runtime = "nodejs";
 
@@ -40,7 +41,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         company,
         customer: sale.job.customer,
         job: sale.job,
-        lines: sale.lines.map((l) => ({ description: l.description, unit: l.unit, quantity: l.quantity.toString(), price: l.price.toString(), discount: l.discount.toString(), net: l.net.toString() })),
+        lines: sale.lines.map((l) => ({ description: l.description, unit: l.unit, quantity: l.quantity.toString(), price: l.price.toString(), discount: l.discount.toString(), net: l.net.toString(), hideUnitPrice: sale.hideHourlyPrice && isHourlyLabor(l) })),
         totals,
         notes: sale.notes,
         hoursSummary: sale.hoursSummary,

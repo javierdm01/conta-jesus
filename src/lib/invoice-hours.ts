@@ -15,3 +15,8 @@ export function laborLast<T extends { description: string; lotId?: string | null
   const labor = (l: T) => !l.lotId && !l.costId && /^mano de obra(?:\b|$)/i.test(l.description.trim());
   return [...lines.filter((l) => !labor(l)), ...lines.filter(labor)];
 }
+
+// Las partidas por hora vinculadas a materiales o servicios no se tratan como partes de mano de obra.
+export function isHourlyLabor(line: { unit: string; lotId?: string | null; costId?: string | null; serviceId?: string | null }): boolean {
+  return !line.lotId && !line.costId && !line.serviceId && /^(h|hora|horas)$/i.test(line.unit.trim());
+}

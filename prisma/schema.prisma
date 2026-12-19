@@ -487,6 +487,7 @@ model Sale {
   notes       String    @default("")
   internalNotes String  @default("")
   hoursSummary String   @default("")
+  hideHourlyPrice Boolean @default(false)
   lines       SaleLine[]
   attachments SaleAttachment[]
 

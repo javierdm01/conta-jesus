@@ -1,0 +1,1 @@
+ALTER TABLE "Sale" ADD COLUMN "hideHourlyPrice" BOOLEAN NOT NULL DEFAULT false;

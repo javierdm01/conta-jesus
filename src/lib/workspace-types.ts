@@ -75,6 +75,7 @@ export type Sale = {
   notes?: string;
   internalNotes?: string;
   hoursSummary?: string;
+  hideHourlyPrice?: boolean;
   customerId?: string;
   customerName?: string;
   customerEmail?: string;

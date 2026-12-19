@@ -400,6 +400,7 @@ export async function operate(u: Actor, action: string, input: unknown) {
         collected: v.money,
         notes: v.text,
         hoursSummary: z.string().trim().max(20000).optional(),
+        hideHourlyPrice: z.boolean().optional(),
         requestKey: v.requestKey.optional(),
         documentId: v.id.optional(),
         lines: z

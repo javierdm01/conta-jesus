@@ -71,16 +71,12 @@ export default function InvoiceDetail({ sale, job, onPayment, onDelete, document
             </tbody>
           </table>
         </div>
-        {sale.hoursSummary && <section><h2>Resumen de horas del trabajo</h2><p style={{ whiteSpace: "pre-wrap" }}>{sale.hoursSummary}</p></section>}
+        {(sale.hoursSummary || sale.notes) && <div className={`invoice-summary-columns${sale.hoursSummary ? "" : " notes-only"}`}>
+          {sale.hoursSummary && <section className="invoice-hours-summary"><h2>Resumen de horas del trabajo</h2><p className="invoice-hours-summary-text">{sale.hoursSummary}</p></section>}
+          {sale.notes && <section className="invoice-hours-summary"><h2>Anotaciones</h2><p className="invoice-hours-summary-text">{sale.notes}</p></section>}
+        </div>}
         <div className="inv-bottom">
-          <div>
-            {sale.notes && (
-              <>
-                <h2>Anotaciones</h2>
-                <p style={{ whiteSpace: "pre-wrap" }}>{sale.notes}</p>
-              </>
-            )}
-          </div>
+          <div />
           <dl className="inv-totals">
             <div><dt>Base imponible</dt><dd>{eur(sale.net)}</dd></div>
             <div><dt>Impuestos</dt><dd>{eur(sale.tax)}</dd></div>

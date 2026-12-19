@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, ChevronRight, Clock, FileStack, Plus, Save, Trash2 
 import { Button } from "@/components/ui/button";
 import { cents, dec, lineNet } from "@/lib/money";
 import type { Customer, Job, Sale, State } from "@/lib/workspace-types";
-import { hoursSummary, laborLast } from "@/lib/invoice-hours";
+import { hoursSummary, isHourlyLabor, laborLast } from "@/lib/invoice-hours";
 import { rebuildInvoiceLines, rebuildLaborLine } from "@/lib/invoice-rebuild";
 import { newLine, type Line } from "./lines-editor";
 import { CatalogPicker } from "./quote-builder";
@@ -94,6 +94,7 @@ export default function InvoicePage({
     [date, setDate] = useState(editing?.date.slice(0, 10) ?? today()),
     [dueAt, setDueAt] = useState(editing?.dueAt?.slice(0, 10) ?? ""),
     [notes, setNotes] = useState(editing?.notes ?? ""),
+    [hideHourlyPrice, setHideHourlyPrice] = useState(editing?.hideHourlyPrice ?? false),
     [summary, setSummary] = useState(editing && !rebuild ? (editing.hoursSummary ?? "") : (!isQuote ? hoursSummary(startJob) : "")),
     [ret, setRet] = useState(editing && Number(editing.net) > 0 ? String(Math.round((Number(editing.withholding) / Number(editing.net)) * 100 * 100) / 100) : "0"),
     [collected, setCollected] = useState(editing?.collected ?? "0"),
@@ -247,6 +248,7 @@ export default function InvoicePage({
         collected,
         notes,
         hoursSummary: summary,
+        hideHourlyPrice,
         requestKey: editing ? undefined : key,
         lines: lines.map(({ lotId, costId, serviceId, description, unit, quantity, price, discount }) => ({ lotId, costId, serviceId, description, unit, quantity, price, discount: discount || "0" })),
       });
@@ -327,6 +329,10 @@ export default function InvoicePage({
           {info && <span className="small-note">{info}</span>}
         </div>
 
+        {!isQuote && <label className="inv-hide-hourly">
+          <input type="checkbox" checked={hideHourlyPrice} onChange={(e) => setHideHourlyPrice(e.target.checked)} style={{ width: "auto", margin: 0 }} />
+          Ocultar el precio unitario de las horas en el PDF
+        </label>}
         <div className="inv-table-wrap">
           <table className="inv-table">
             <thead>
@@ -340,7 +346,7 @@ export default function InvoicePage({
                 <tr key={l.key}>
                   <td><input aria-label="Descripción" placeholder="Descripción" value={l.description} onChange={(e) => set(l.key, { description: e.target.value })} /></td>
                   <td className="num"><input aria-label="Unidades" type="number" min="0" step="any" value={l.quantity} onChange={(e) => set(l.key, { quantity: e.target.value })} /></td>
-                  <td className="num"><input aria-label="Precio sin IVA" type="number" min="0" step="any" value={l.price} onChange={(e) => set(l.key, { price: e.target.value })} /></td>
+                  <td className="num"><input aria-label="Precio sin IVA" type="number" min="0" step="any" style={!isQuote && hideHourlyPrice && isHourlyLabor(l) ? { color: "#71817e", backgroundColor: "#eef1f1" } : undefined} value={l.price} onChange={(e) => set(l.key, { price: e.target.value })} /></td>
                   <td className="num"><input aria-label="Descuento" type="number" min="0" max="100" step="any" value={l.discount} onChange={(e) => set(l.key, { discount: e.target.value })} /></td>
                   <td className="num">
                     <select aria-label="Impuesto" value={l.tax} onChange={(e) => set(l.key, { tax: e.target.value })}>
@@ -361,12 +367,6 @@ export default function InvoicePage({
             </tbody>
           </table>
         </div>
-        {!isQuote && <section style={{ padding: "12px 0" }}>
-          <h2>Resumen de horas del trabajo</h2>
-          <p className="small-note">Detalle de todos los partes registrados en el trabajo. Revisa el resumen si la factura es parcial.</p>
-          <textarea aria-label="Resumen de horas del trabajo" value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={20000} />
-          {current && <button type="button" className="text-button" onClick={() => setSummary(hoursSummary(current))}>Actualizar desde el trabajo</button>}
-        </section>}
         <div className="inv-line-actions">
           <Button type="button" variant="outline" size="sm" onClick={() => setLines((ls) => [...ls, inv()])}><Plus size={14} /> Nueva línea</Button>
           {lines.length > 0 && (tplName === null ? (
@@ -389,11 +389,21 @@ export default function InvoicePage({
           ))}
         </div>
 
-        <div className="inv-bottom">
-          <div>
+        <div className="invoice-summary-columns">
+          {!isQuote && <section className="invoice-hours-summary">
+            <h2>Resumen de horas del trabajo</h2>
+            <p className="small-note">Detalle de todos los partes registrados en el trabajo. Revisa el resumen si la factura es parcial.</p>
+            <textarea aria-label="Resumen de horas del trabajo" rows={Math.min(14, Math.max(4, summary.split("\n").length))} value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={20000} />
+            {current && <button type="button" className="text-button" onClick={() => setSummary(hoursSummary(current))}>Actualizar desde el trabajo</button>}
+          </section>}
+          <section className="invoice-hours-summary">
             <h2>Anotaciones</h2>
             <textarea aria-label="Anotaciones" value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </div>
+          </section>
+        </div>
+
+        <div className="inv-bottom">
+          <div />
           <dl className="inv-totals">
             <div><dt>Base imponible</dt><dd>{eur(base)}</dd></div>
             <div>
