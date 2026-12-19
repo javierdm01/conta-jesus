@@ -50,3 +50,17 @@ test("sin año cuenta todos los años", () => {
   const a = buildAccounts([doc({ date: "2025-01-01" }), doc({ id: "2", date: "2026-01-01" })], null);
   assert.equal(a.totals.invoiceCount, 2);
 });
+import { buildSupplierRanking } from "../src/lib/supplier-accounts";
+
+test("el listado incluye todos los proveedores aun sin compras en el periodo", () => {
+  const suppliers = [{ id: "a", name: "Alfa" }, { id: "b", name: "Beta" }, { id: "c", name: "Cero" }];
+  const docs = [
+    { supplierId: "a", kind: "PURCHASE", date: new Date("2025-01-10T00:00:00Z"), net: 100 },
+    { supplierId: "b", kind: "PURCHASE", date: new Date("2026-01-10T00:00:00Z"), net: 50 },
+    { supplierId: "b", kind: "CREDIT", date: new Date("2026-02-10T00:00:00Z"), net: 10 },
+  ];
+  const result = buildSupplierRanking(suppliers, docs, 2026);
+  assert.deepEqual(result.years, [2026, 2025]);
+  assert.deepEqual(result.suppliers.map((s) => [s.name, s.invoices, s.net]), [["Beta", 1, 40], ["Alfa", 0, 0], ["Cero", 0, 0]]);
+  assert.equal(buildSupplierRanking(suppliers, docs, null).suppliers.find((s) => s.id === "a")?.net, 100);
+});

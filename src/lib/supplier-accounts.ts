@@ -180,17 +180,29 @@ export async function supplierDocs(companyId: string, supplierId: string): Promi
 
 /** Compras por proveedor en un año (o todos los años): facturado, abonado y neto. */
 export async function supplierRanking(companyId: string, year: number | null) {
-  const docs = await db.document.findMany({
-    where: { companyId, supplierId: { not: null }, kind: { in: ["PURCHASE", "CREDIT"] }, status: "CONFIRMED" },
-    select: { supplierId: true, kind: true, date: true, net: true, supplier: { select: { name: true } } },
-  });
-  const by = new Map<string, { id: string; name: string; invoiced: number; credits: number; invoices: number }>();
+  const [suppliers, docs] = await Promise.all([
+    db.supplier.findMany({ where: { companyId }, select: { id: true, name: true } }),
+    db.document.findMany({
+      where: { companyId, supplierId: { not: null }, kind: { in: ["PURCHASE", "CREDIT"] }, status: "CONFIRMED" },
+      select: { supplierId: true, kind: true, date: true, net: true },
+    }),
+  ]);
+  return buildSupplierRanking(suppliers, docs, year);
+}
+
+export function buildSupplierRanking(
+  suppliers: { id: string; name: string }[],
+  docs: { supplierId: string | null; kind: string; date: Date | null; net: { toString(): string } | null }[],
+  year: number | null,
+) {
+  const by = new Map(suppliers.map((s) => [s.id, { ...s, invoiced: 0, credits: 0, invoices: 0 }]));
   const years = new Set<number>();
   for (const d of docs) {
     if (!d.date) continue;
     years.add(d.date.getUTCFullYear());
     if (year != null && d.date.getUTCFullYear() !== year) continue;
-    const s = by.get(d.supplierId!) ?? { id: d.supplierId!, name: d.supplier?.name ?? "", invoiced: 0, credits: 0, invoices: 0 };
+    const s = d.supplierId ? by.get(d.supplierId) : undefined;
+    if (!s) continue;
     const net = num(d.net) ?? 0;
     if (d.kind === "CREDIT") s.credits += net;
     else {
@@ -203,6 +215,6 @@ export async function supplierRanking(companyId: string, year: number | null) {
     years: [...years].sort((a, b) => b - a),
     suppliers: [...by.values()]
       .map((s) => ({ ...s, invoiced: r2(s.invoiced), credits: r2(s.credits), net: r2(s.invoiced - s.credits) }))
-      .sort((a, b) => b.net - a.net),
+      .sort((a, b) => b.net - a.net || a.name.localeCompare(b.name, "es")),
   };
 }
