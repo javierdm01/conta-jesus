@@ -5,6 +5,7 @@ import { ChevronRight, Clock, FileStack, Plus, Save, Trash2 } from "lucide-react
 import { Button } from "@/components/ui/button";
 import { cents, dec, lineNet } from "@/lib/money";
 import type { Customer, Job, Sale, State } from "@/lib/workspace-types";
+import { hoursSummary } from "@/lib/invoice-hours";
 import { newLine, type Line } from "./lines-editor";
 import { CatalogPicker } from "./quote-builder";
 import { PersonPicker } from "./person-picker";
@@ -27,7 +28,7 @@ const HOURS_DESC = "Mano de obra";
 // shortcut: una línea «Instalación» a tanto alzado en «ud» cuenta como 1 h; sube a un vínculo real hora↔línea si molesta.
 const billedHours = (j?: Job, skipSaleId?: string) =>
   (j?.sales ?? []).filter((s) => s.id !== skipSaleId).flatMap((s) => s.lines ?? [])
-    .filter((l) => !l.lotId && !l.costId && !l.serviceId && (/^(h|hora|horas)$/i.test(l.unit.trim()) || /instalaci|mano de obra/i.test(l.description)))
+    .filter((l) => !l.lotId && !l.costId && !l.serviceId && /^(h|hora|horas)$/i.test(l.unit.trim()))
     .reduce((a, l) => a.plus(l.quantity), dec(0));
 /** Una línea con las horas facturables aún sin cobrar del trabajo. shortcut: precio sugerido = coste medio/hora + 30 % (como el material), editable. */
 const hoursLine = (j?: Job, rate?: string, skipSaleId?: string): InvLine | null => {
@@ -89,7 +90,7 @@ export default function InvoicePage({
     [numero, setNumero] = useState(() => editing ? (editNo?.[2] ?? "1") : String((isQuote ? jobs.flatMap((j) => j.quotes) : sales).filter((s) => (s.date ?? "").startsWith(String(year))).length + 1).padStart(3, "0")),
     [date, setDate] = useState(editing?.date.slice(0, 10) ?? today()),
     [dueAt, setDueAt] = useState(editing?.dueAt?.slice(0, 10) ?? ""),
-    [notes, setNotes] = useState(editing?.notes ?? ""),
+    [notes, setNotes] = useState(editing?.notes ?? (!isQuote ? hoursSummary(startJob) : "")),
     [ret, setRet] = useState(editing && Number(editing.net) > 0 ? String(Math.round((Number(editing.withholding) / Number(editing.net)) * 100 * 100) / 100) : "0"),
     [collected, setCollected] = useState(editing?.collected ?? "0"),
     [lines, setLines] = useState<InvLine[]>(() =>
@@ -115,7 +116,7 @@ export default function InvoicePage({
     setCustomerId(id);
     const first = jobs.find((j) => j.customer.id === id)?.id ?? "";
     setJob(first);
-    if (first && !isQuote && !editing && !lines.length) void loadMaterials(first);
+    if (first && !isQuote && !editing && !lines.length) { void loadMaterials(first); addHoursFor(jobs.find((j) => j.id === first), id); setNotes((n) => n || hoursSummary(jobs.find((j) => j.id === first))); }
   };
   const loadMaterials = async (jobToLoad = job) => {
     setLoadingMat(true);
@@ -142,8 +143,8 @@ export default function InvoicePage({
       setLoadingMat(false);
     }
   };
-  const addHours = () => {
-    const l = hoursLine(current, [customers.find((c) => c.id === customerId)?.hourlyRate, defaultRate].find((r) => Number(r) > 0));
+  const addHoursFor = (selected: Job | undefined, customer = customerId) => {
+    const l = hoursLine(selected, [customers.find((c) => c.id === customer)?.hourlyRate, defaultRate].find((r) => Number(r) > 0));
     if (!l) return;
     setLines((cur) => {
       const at = cur.findIndex((x) => x.description === HOURS_DESC);
@@ -156,13 +157,13 @@ export default function InvoicePage({
   };
   // Al facturar desde un trabajo se cargan su material y sus horas pendientes (descontando las ya facturadas).
   useEffect(() => {
-    if (!startJob) return;
+    if (!startJob || isQuote) return;
     // Rehaciendo una factura se traen solo las novedades del trabajo (material, servicios y horas aún sin facturar).
     if (editing) {
       if (!synced.current) {
         synced.current = true; // en desarrollo React monta dos veces y lo pendiente se sumaría doble
         void loadMaterials();
-        addHours();
+        addHoursFor(startJob);
       }
       return;
     }
@@ -174,7 +175,7 @@ export default function InvoicePage({
       return;
     }
     void loadMaterials();
-    addHours();
+    addHoursFor(startJob);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const quoteLines = (id: string) => {
@@ -264,7 +265,7 @@ export default function InvoicePage({
           <div className="inv-fields">
             <label>{isQuote ? "Fecha presupuesto" : "Fecha factura"}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
             <label>Trabajo
-              <select value={job} onChange={(e) => { setJob(e.target.value); if (!isQuote && !editing && !lines.length) void loadMaterials(e.target.value); }} disabled={!customerJobs.length}>
+              <select value={job} onChange={(e) => { setJob(e.target.value); if (!isQuote && !editing && !lines.length && e.target.value) { void loadMaterials(e.target.value); const selected = jobs.find((j) => j.id === e.target.value); addHoursFor(selected); setNotes((n) => n || hoursSummary(selected)); } }} disabled={!customerJobs.length}>
                 {!customerJobs.length && <option value="">{customerId ? "Sin trabajos" : "Elige cliente"}</option>}
                 {customerJobs.map((j) => <option key={j.id} value={j.id}>{j.number} · {j.name}</option>)}
               </select>
@@ -351,6 +352,7 @@ export default function InvoicePage({
         <div className="inv-bottom">
           <div>
             <h2>Anotaciones</h2>
+            {!isQuote && current && <button type="button" className="text-button" onClick={() => { const summary = hoursSummary(current); if (summary) setNotes((n) => n ? `${n}\n\n${summary}` : summary); }}>Añadir resumen de horas del trabajo</button>}
             <textarea aria-label="Anotaciones" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
           <dl className="inv-totals">
