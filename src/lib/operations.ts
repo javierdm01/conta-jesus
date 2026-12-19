@@ -1,3 +1,4 @@
+import { laborLast } from "./invoice-hours";
 import { unlink } from "node:fs/promises";
 import path from "node:path";
 import { documentDir } from "./document-access";
@@ -398,6 +399,7 @@ export async function operate(u: Actor, action: string, input: unknown) {
         withholding: v.money,
         collected: v.money,
         notes: v.text,
+        hoursSummary: z.string().trim().max(20000).optional(),
         requestKey: v.requestKey.optional(),
         documentId: v.id.optional(),
         lines: z
@@ -429,7 +431,7 @@ export async function operate(u: Actor, action: string, input: unknown) {
       );
     return serial(async (tx) => {
       const saleLines = [];
-      for (const [position, l] of (d.lines ?? []).entries()) {
+      for (const [position, l] of laborLast(d.lines ?? []).entries()) {
         // Línea manual (mano de obra, desplazamiento…): no toca el almacén.
         if (!l.lotId) {
           saleLines.push({ ...l, position, net: lineNet(l.quantity, l.price, l.discount) });

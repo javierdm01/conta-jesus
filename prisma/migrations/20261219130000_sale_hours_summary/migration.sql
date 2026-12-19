@@ -1,0 +1,1 @@
+ALTER TABLE "Sale" ADD COLUMN "hoursSummary" TEXT NOT NULL DEFAULT '';

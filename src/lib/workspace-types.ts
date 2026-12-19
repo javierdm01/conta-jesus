@@ -74,6 +74,7 @@ export type Sale = {
   jobName?: string;
   notes?: string;
   internalNotes?: string;
+  hoursSummary?: string;
   customerId?: string;
   customerName?: string;
   customerEmail?: string;

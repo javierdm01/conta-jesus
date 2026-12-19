@@ -486,6 +486,7 @@ model Sale {
   requestKey  String    @unique
   notes       String    @default("")
   internalNotes String  @default("")
+  hoursSummary String   @default("")
   lines       SaleLine[]
   attachments SaleAttachment[]
 

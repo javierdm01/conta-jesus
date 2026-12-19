@@ -43,6 +43,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         lines: sale.lines.map((l) => ({ description: l.description, unit: l.unit, quantity: l.quantity.toString(), price: l.price.toString(), discount: l.discount.toString(), net: l.net.toString() })),
         totals,
         notes: sale.notes,
+        hoursSummary: sale.hoursSummary,
       },
       company.pdfLayout,
     );

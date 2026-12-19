@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, ChevronRight, Clock, FileStack, Plus, Save, Trash2 
 import { Button } from "@/components/ui/button";
 import { cents, dec, lineNet } from "@/lib/money";
 import type { Customer, Job, Sale, State } from "@/lib/workspace-types";
-import { hoursSummary } from "@/lib/invoice-hours";
+import { hoursSummary, laborLast } from "@/lib/invoice-hours";
 import { newLine, type Line } from "./lines-editor";
 import { CatalogPicker } from "./quote-builder";
 import { PersonPicker } from "./person-picker";
@@ -90,11 +90,12 @@ export default function InvoicePage({
     [numero, setNumero] = useState(() => editing ? (editNo?.[2] ?? "1") : String((isQuote ? jobs.flatMap((j) => j.quotes) : sales).filter((s) => (s.date ?? "").startsWith(String(year))).length + 1).padStart(3, "0")),
     [date, setDate] = useState(editing?.date.slice(0, 10) ?? today()),
     [dueAt, setDueAt] = useState(editing?.dueAt?.slice(0, 10) ?? ""),
-    [notes, setNotes] = useState(editing?.notes ?? (!isQuote ? hoursSummary(startJob) : "")),
+    [notes, setNotes] = useState(editing?.notes ?? ""),
+    [summary, setSummary] = useState(editing ? (editing.hoursSummary ?? "") : (!isQuote ? hoursSummary(startJob) : "")),
     [ret, setRet] = useState(editing && Number(editing.net) > 0 ? String(Math.round((Number(editing.withholding) / Number(editing.net)) * 100 * 100) / 100) : "0"),
     [collected, setCollected] = useState(editing?.collected ?? "0"),
-    [lines, setLines] = useState<InvLine[]>(() =>
-      (editing?.lines ?? []).map((l) => inv({ lotId: l.lotId ?? undefined, costId: l.costId ?? undefined, serviceId: l.serviceId ?? undefined, description: l.description, unit: l.unit, quantity: String(Number(l.quantity)), price: String(Number(l.price)), discount: String(Number(l.discount ?? 0)), tax: editTax })),
+    [lines, setLinesRaw] = useState<InvLine[]>(() =>
+      laborLast((editing?.lines ?? []).map((l) => inv({ lotId: l.lotId ?? undefined, costId: l.costId ?? undefined, serviceId: l.serviceId ?? undefined, description: l.description, unit: l.unit, quantity: String(Number(l.quantity)), price: String(Number(l.price)), discount: String(Number(l.discount ?? 0)), tax: editTax }))),
     ),
     [catalogPicker, setCatalogPicker] = useState(false),
     [tplName, setTplName] = useState<string | null>(null),
@@ -103,6 +104,10 @@ export default function InvoicePage({
     [loadingMat, setLoadingMat] = useState(false),
     [error, setError] = useState(""),
     [key] = useState(() => crypto.randomUUID());
+  const setLines: typeof setLinesRaw = (value) => setLinesRaw((previous) => {
+    const next = typeof value === "function" ? value(previous) : value;
+    return isQuote ? next : laborLast(next);
+  });
   const synced = useRef(false);
   const customerJobs = jobs.filter((j) => j.customer.id === customerId);
   const current = jobs.find((j) => j.id === job);
@@ -124,7 +129,7 @@ export default function InvoicePage({
     setCustomerId(id);
     const first = jobs.find((j) => j.customer.id === id)?.id ?? "";
     setJob(first);
-    if (first && !isQuote && !editing && !lines.length) { void loadMaterials(first); addHoursFor(jobs.find((j) => j.id === first), id); setNotes((n) => n || hoursSummary(jobs.find((j) => j.id === first))); }
+    if (first && !isQuote && !editing && !lines.length) { void loadMaterials(first); addHoursFor(jobs.find((j) => j.id === first), id); setSummary(hoursSummary(jobs.find((j) => j.id === first))); }
   };
   const loadMaterials = async (jobToLoad = job) => {
     setLoadingMat(true);
@@ -226,6 +231,7 @@ export default function InvoicePage({
         withholding,
         collected,
         notes,
+        hoursSummary: summary,
         requestKey: editing ? undefined : key,
         lines: lines.map(({ lotId, costId, serviceId, description, unit, quantity, price, discount }) => ({ lotId, costId, serviceId, description, unit, quantity, price, discount: discount || "0" })),
       });
@@ -273,7 +279,7 @@ export default function InvoicePage({
           <div className="inv-fields">
             <label>{isQuote ? "Fecha presupuesto" : "Fecha factura"}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
             <label>Trabajo
-              <select value={job} onChange={(e) => { setJob(e.target.value); if (!isQuote && !editing && !lines.length && e.target.value) { void loadMaterials(e.target.value); const selected = jobs.find((j) => j.id === e.target.value); addHoursFor(selected); setNotes((n) => n || hoursSummary(selected)); } }} disabled={!customerJobs.length}>
+              <select value={job} onChange={(e) => { setJob(e.target.value); if (!isQuote && !editing && !lines.length && e.target.value) { void loadMaterials(e.target.value); const selected = jobs.find((j) => j.id === e.target.value); addHoursFor(selected); setSummary(hoursSummary(selected)); } }} disabled={!customerJobs.length}>
                 {!customerJobs.length && <option value="">{customerId ? "Sin trabajos" : "Elige cliente"}</option>}
                 {customerJobs.map((j) => <option key={j.id} value={j.id}>{j.number} · {j.name}</option>)}
               </select>
@@ -339,6 +345,12 @@ export default function InvoicePage({
             </tbody>
           </table>
         </div>
+        {!isQuote && <section style={{ padding: "12px 0" }}>
+          <h2>Resumen de horas del trabajo</h2>
+          <p className="small-note">Detalle de todos los partes registrados en el trabajo. Revisa el resumen si la factura es parcial.</p>
+          <textarea aria-label="Resumen de horas del trabajo" value={summary} onChange={(e) => setSummary(e.target.value)} maxLength={20000} />
+          {current && <button type="button" className="text-button" onClick={() => setSummary(hoursSummary(current))}>Actualizar desde el trabajo</button>}
+        </section>}
         <div className="inv-line-actions">
           <Button type="button" variant="outline" size="sm" onClick={() => setLines((ls) => [...ls, inv()])}><Plus size={14} /> Nueva línea</Button>
           {lines.length > 0 && (tplName === null ? (
@@ -364,7 +376,6 @@ export default function InvoicePage({
         <div className="inv-bottom">
           <div>
             <h2>Anotaciones</h2>
-            {!isQuote && current && <button type="button" className="text-button" onClick={() => { const summary = hoursSummary(current); if (summary) setNotes((n) => n ? `${n}\n\n${summary}` : summary); }}>Añadir resumen de horas del trabajo</button>}
             <textarea aria-label="Anotaciones" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
           <dl className="inv-totals">

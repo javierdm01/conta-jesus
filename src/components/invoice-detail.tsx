@@ -71,6 +71,7 @@ export default function InvoiceDetail({ sale, job, onPayment, onDelete, document
             </tbody>
           </table>
         </div>
+        {sale.hoursSummary && <section><h2>Resumen de horas del trabajo</h2><p style={{ whiteSpace: "pre-wrap" }}>{sale.hoursSummary}</p></section>}
         <div className="inv-bottom">
           <div>
             {sale.notes && (

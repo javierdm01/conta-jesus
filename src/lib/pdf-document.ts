@@ -9,6 +9,7 @@ export type PdfDocumentData = FieldData & {
   lines: { description: string; unit: string; quantity: string; price: string; discount?: string; net: string }[];
   totals: { key: TotalKey; value: string }[];
   notes?: string | null;
+  hoursSummary?: string | null;
 };
 
 // Factura o presupuesto en PDF según la plantilla guardada de la empresa.
@@ -37,20 +38,24 @@ export function renderDocumentPdf(data: PdfDocumentData, rawLayout: unknown): Pr
     cols = { desc: t.x + 6, uds: right - 241, price: right - 186, dto: right - 121, base: right - 71 },
     descW = cols.uds - t.x - 12;
   let y = t.y;
-  doc.rect(t.x, y - 6, t.w, 22).fill(t.fill);
-  doc.fillColor(grey).fontSize(8).font("Helvetica-Bold");
-  doc.text(head(0), cols.desc, y, { width: descW });
-  doc.text(head(1), cols.uds, y, { width: 45, align: "right" });
-  doc.text(head(2), cols.price, y, { width: 55, align: "right" });
-  doc.text(head(3), cols.dto, y, { width: 40, align: "right" });
-  doc.text(head(4), cols.base, y, { width: 65, align: "right" });
-  y += 24;
-  doc.font("Helvetica").fontSize(t.size).fillColor(t.color);
+  const tableHeader = () => {
+    doc.rect(t.x, y - 6, t.w, 22).fill(t.fill);
+    doc.fillColor(grey).fontSize(8).font("Helvetica-Bold");
+    doc.text(head(0), cols.desc, y, { width: descW });
+    doc.text(head(1), cols.uds, y, { width: 45, align: "right" });
+    doc.text(head(2), cols.price, y, { width: 55, align: "right" });
+    doc.text(head(3), cols.dto, y, { width: 40, align: "right" });
+    doc.text(head(4), cols.base, y, { width: 65, align: "right" });
+    y += 24;
+    doc.font("Helvetica").fontSize(t.size).fillColor(t.color);
+  };
+  tableHeader();
   for (const l of data.lines) {
     const h = Math.max(16, doc.heightOfString(l.description, { width: descW }) + 6);
     if (y + h > doc.page.height - 190) {
       doc.addPage();
       y = 60;
+      tableHeader();
     }
     doc.fillColor(t.color);
     doc.text(l.description, cols.desc, y, { width: descW });
@@ -62,27 +67,32 @@ export function renderDocumentPdf(data: PdfDocumentData, rawLayout: unknown): Pr
     doc.moveTo(t.x, y - 2).lineTo(right, y - 2).strokeColor("#f1f5f9").stroke();
   }
 
-  // Totales y anotaciones van justo después de la tabla; solo su posición horizontal es fija.
-  y += 22;
-  if (y > doc.page.height - 170) {
-    doc.addPage();
-    y = 60;
+  // El resumen es independiente de las anotaciones y continúa en tantas páginas como necesite.
+  if (data.hoursSummary) {
+    y += 16;
+    if (y > doc.page.height - 100) { doc.addPage(); y = 60; }
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(ink).text("Resumen de horas del trabajo", t.x + 6, y, { width: t.w - 12 });
+    y = doc.y + 6;
+    doc.font("Helvetica").fontSize(9).fillColor(ink).text(data.hoursSummary, t.x + 6, y, { width: t.w - 12 });
+    y = doc.y;
   }
-  const top = y,
-    tot = get("totals"),
-    notes = get("notes");
-  if (tot)
-    for (const r of data.totals.filter((r) => !tot.hide.includes(r.key))) {
-      const i = totalKeys.indexOf(r.key),
-        bold = r.key === "total";
-      doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(bold ? tot.size + 3 : tot.size).fillColor(bold ? tot.color : ink);
-      doc.text(tot.cols[i] ?? totalLabels[i], tot.x, y, { width: 120 });
-      doc.text(r.value, tot.x + 110, y, { width: tot.w - 110, align: "right" });
-      y += bold ? tot.size + 14 : tot.size + 8;
-    }
+  y += 22;
+  const tot = get("totals"), notes = get("notes");
+  const rows = tot ? data.totals.filter((r) => !tot.hide.includes(r.key)) : [];
+  const totalHeight = rows.reduce((height, r) => height + (r.key === "total" ? (tot?.size ?? 10) + 14 : (tot?.size ?? 10) + 8), 0);
+  if (y + totalHeight > doc.page.height - 48) { doc.addPage(); y = 60; }
+  if (tot) for (const r of rows) {
+    const i = totalKeys.indexOf(r.key), bold = r.key === "total";
+    doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(bold ? tot.size + 3 : tot.size).fillColor(bold ? tot.color : ink);
+    doc.text(tot.cols[i] ?? totalLabels[i], tot.x, y, { width: 120 });
+    doc.text(r.value, tot.x + 110, y, { width: tot.w - 110, align: "right" });
+    y += bold ? tot.size + 14 : tot.size + 8;
+  }
   if (notes && data.notes) {
-    doc.font("Helvetica-Bold").fontSize(9).fillColor(grey).text(notes.label, notes.x, top);
-    doc.font("Helvetica").fontSize(notes.size).fillColor(notes.color).text(data.notes, notes.x, top + 14, { width: notes.w });
+    y += 16;
+    if (y > doc.page.height - 100) { doc.addPage(); y = 60; }
+    doc.font("Helvetica-Bold").fontSize(9).fillColor(grey).text(notes.label, notes.x, y, { width: notes.w });
+    doc.font("Helvetica").fontSize(notes.size).fillColor(notes.color).text(data.notes, notes.x, doc.y + 5, { width: notes.w });
   }
   doc.end();
   return done;
